@@ -1,0 +1,51 @@
+{
+  "PIN_SS22Ultra": {
+    "name": "PIN_SS22Ultra",
+    "created_at": "2026-10-05 08:01:50",
+    "default_delay_ms": 150,
+    "steps": [
+      {
+        "type": "click",
+        "x": 806,
+        "y": 1588,
+        "label": "'9'",
+        "delay_ms": 150
+      },
+      {
+        "type": "click",
+        "x": 806,
+        "y": 1588,
+        "label": "'9'",
+        "delay_ms": 150
+      },
+      {
+        "type": "click",
+        "x": 806,
+        "y": 1588,
+        "label": "'9'",
+        "delay_ms": 150
+      },
+      {
+        "type": "click",
+        "x": 806,
+        "y": 1588,
+        "label": "'9'",
+        "delay_ms": 150
+      },
+      {
+        "type": "click",
+        "x": 806,
+        "y": 1588,
+        "label": "'9'",
+        "delay_ms": 150
+      },
+      {
+        "type": "click",
+        "x": 806,
+        "y": 1588,
+        "label": "'9'",
+        "delay_ms": 150
+      }
+    ]
+  }
+}

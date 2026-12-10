@@ -1,0 +1,12 @@
+{
+  "output_dir": "%USERPROFILE%\\Downloads\\XML_Flows",
+  "create_subfolder": true,
+  "polling_interval_ms": 1000,
+  "debounce_delay_ms": 400,
+  "detection_technique": "both",
+  "similarity_threshold": 85,
+  "trigger_on_user_click": true,
+  "generate_flow_map": true,
+  "max_screens": 50,
+  "auto_open_folder_on_stop": true
+}
