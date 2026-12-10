@@ -1,29 +1,18 @@
-"""Canonical application entrypoint for ScrcpySecureOverlay v2.0."""
+"""Canonical application entrypoint for ScrcpySecureOverlay v2.0.2."""
 
 from __future__ import annotations
 
 import argparse
 import io
-import logging
 import sys
 
 from PySide6.QtWidgets import QApplication
 
 from .core.config import get_app_data_dir
+from .core.logger import setup_logging
 from .core.window_tracker import enable_per_monitor_dpi_awareness
 from .ui.mock_window import MockQtScrcpyWindow
 from .ui.overlay import TransparentOverlay
-
-
-def _configure_logging() -> logging.Logger:
-    logging.basicConfig(
-        level=logging.INFO,
-        format="[%(asctime)s] [%(levelname)s] %(message)s",
-        datefmt="%H:%M:%S",
-        stream=sys.stdout,
-        force=True,
-    )
-    return logging.getLogger("scrcpy_overlay")
 
 
 def _configure_utf8_stdio() -> None:
@@ -41,22 +30,22 @@ def _configure_utf8_stdio() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     _configure_utf8_stdio()
-    log = _configure_logging()
-    log.info("[1/5] Khởi động ScrcpySecureOverlay v2.0...")
 
-    enable_per_monitor_dpi_awareness()
-    log.info("[2/5] Đã kích hoạt Windows Per-Monitor DPI Awareness.")
-
-    parser = argparse.ArgumentParser(description="ScrcpySecureOverlay v2.0")
+    parser = argparse.ArgumentParser(description="ScrcpySecureOverlay v2.0.2")
     parser.add_argument("--demo", action="store_true", help="Run with built-in Mock QtScrcpy window")
     parser.add_argument("--portable", action="store_true", help="Store config/macros in local folder")
     args = parser.parse_args(argv)
 
+    data_dir = get_app_data_dir(portable=args.portable)
+    log, log_path = setup_logging(data_dir)
+    log.info("[1/5] Khởi động ScrcpySecureOverlay v2.0.2...")
+
+    enable_per_monitor_dpi_awareness()
+    log.info("[2/5] Đã kích hoạt Windows Per-Monitor DPI Awareness.")
+    log.info("[3/5] Thư mục dữ liệu: %s (Log: %s)", data_dir, log_path)
+
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
-
-    data_dir = get_app_data_dir(portable=args.portable)
-    log.info("[3/5] Thư mục cấu hình/dữ liệu: %s", data_dir)
 
     mock_win = None
     if args.demo:

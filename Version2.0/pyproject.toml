@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "scrcpy-secure-overlay"
-version = "2.0.0"
+version = "2.0.2"
 description = "Modular transparent XML inspection & interactive overlay for QtScrcpy/Scrcpy on Windows"
 requires-python = ">=3.11"
 dependencies = [

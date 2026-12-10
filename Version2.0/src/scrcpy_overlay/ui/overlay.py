@@ -9,8 +9,9 @@ from pathlib import Path
 from typing import Any, Optional
 
 logger = logging.getLogger("scrcpy_overlay")
+logger.setLevel(logging.INFO)
 
-from PySide6.QtCore import QPoint, QRect, Qt, QTimer
+from PySide6.QtCore import QObject, QPoint, QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QBrush, QColor, QFont, QKeyEvent, QMouseEvent, QPainter, QPen
 from PySide6.QtWidgets import (
     QApplication,
@@ -58,6 +59,27 @@ except ImportError:
     u2 = None  # type: ignore[assignment]
 
 
+class _QtLogEmitter(QObject):
+    """QObject signal emitter for thread-safe log forwarding to Dock."""
+
+    log_emitted = Signal(str)
+
+
+class _QtLogHandler(logging.Handler):
+    """Plain logging.Handler using composition (avoids QObject multiple-inheritance)."""
+
+    def __init__(self, emitter: _QtLogEmitter) -> None:
+        super().__init__()
+        self._emitter = emitter
+        self.setFormatter(logging.Formatter("[%(asctime)s] %(message)s", datefmt="%H:%M:%S"))
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            self._emitter.log_emitted.emit(self.format(record))
+        except Exception:
+            pass
+
+
 class TransparentOverlay(QWidget):
     """Frameless transparent overlay synchronized to the target phone window."""
 
@@ -94,6 +116,7 @@ class TransparentOverlay(QWidget):
 
         self.is_scanning = False
         self.is_pinned = False
+        self.is_copy_text_mode = False
         self.is_drawing_container = False
         self.draw_start: Optional[QPoint] = None
         self.draw_current: Optional[QPoint] = None
@@ -107,6 +130,10 @@ class TransparentOverlay(QWidget):
 
         # Dialogs & Dock
         self.dock = ExternalControlDock()
+        self._log_emitter = _QtLogEmitter(self)
+        self._log_handler = _QtLogHandler(self._log_emitter)
+        self._log_emitter.log_emitted.connect(self.dock.append_log)
+        logger.addHandler(self._log_handler)
         self.adb_dialog: Optional[AdbCommandDialog] = None
         self.macro_dialog: Optional[MacroManagerDialog] = None
         self.macro_worker: Optional[MacroPlaybackWorker] = None
@@ -131,6 +158,7 @@ class TransparentOverlay(QWidget):
     def _connect_dock(self) -> None:
         self.dock.scan_requested.connect(self.start_xml_scan)
         self.dock.close_scan_requested.connect(self.exit_scan_mode)
+        self.dock.copy_text_requested.connect(self.toggle_copy_text_mode)
         self.dock.adb_terminal_requested.connect(self.open_adb_terminal)
         self.dock.macro_requested.connect(self.open_macro_dialog)
         self.dock.flow_toggle_requested.connect(self.toggle_flow_watcher)
@@ -280,9 +308,14 @@ class TransparentOverlay(QWidget):
         self.dock.set_status_text(msg)
 
     def _on_filter_changed(self, mode: FilterMode) -> None:
-        self.filter_mode = mode
-        self._apply_filter()
-        self.update()
+        try:
+            self.filter_mode = mode
+            self._apply_filter()
+            self.update()
+            logger.info("Bộ lọc hiển thị -> %s (%d/%d)", mode.value, len(self.visible_nodes), len(self.nodes))
+        except Exception as exc:
+            logger.exception("Lỗi khi đổi bộ lọc %s: %s", mode, exc)
+            self.dock.set_status_text(f"Lỗi bộ lọc: {exc}")
 
     def _apply_filter(self) -> None:
         self.visible_nodes = filter_nodes(self.nodes, self.filter_mode, self.phone_w, self.phone_h)
@@ -290,12 +323,40 @@ class TransparentOverlay(QWidget):
 
     def exit_scan_mode(self) -> None:
         self.is_scanning = False
-        self.is_pinned = False
+        self.is_copy_text_mode = False
         self.is_drawing_container = False
+        self.dock.set_copy_text_state(False)
         self.dock.set_drawing_state(False)
         self.dock.set_scan_state(False)
         self.dock.set_status_text("Đã tắt Overlay")
+        self.setCursor(Qt.CursorShape.ArrowCursor)
         self.hide()
+
+    def toggle_copy_text_mode(self) -> None:
+        """Toggle click-to-copy text mode (auto-scans XML if not scanning yet)."""
+        if not self.is_scanning:
+            self.start_xml_scan()
+        if self.is_drawing_container:
+            self.is_drawing_container = False
+            self.dock.set_drawing_state(False)
+        self.is_copy_text_mode = not self.is_copy_text_mode
+        self.dock.set_copy_text_state(self.is_copy_text_mode)
+        if self.is_copy_text_mode:
+            self.setCursor(Qt.CursorShape.IBeamCursor)
+            self.dock.set_status_text("📋 [COPY TEXT] Click vào khung bất kỳ để copy chữ (ESC để thoát)")
+        else:
+            self.setCursor(Qt.CursorShape.ArrowCursor)
+            self.dock.set_status_text("Đã tắt chế độ Copy Text")
+
+    def _copy_node_text(self, node: UiNode) -> bool:
+        val = node.text or node.content_desc or node.label
+        if not val:
+            return False
+        QApplication.clipboard().setText(val)
+        preview = val if len(val) <= 32 else val[:29] + "..."
+        logger.info("📋 Copy Text -> \"%s\"", preview)
+        self.dock.set_status_text(f"📋 Đã copy: \"{preview}\"")
+        return True
 
     # ------------------------------------------------------------------
     # Custom Container Drawing (F9) & Grid (Ctrl+K)
@@ -368,6 +429,13 @@ class TransparentOverlay(QWidget):
             return
 
         if event.button() == Qt.MouseButton.LeftButton:
+            if self.is_copy_text_mode:
+                hits = self._nodes_at_overlay_pos(pos)
+                picked = next((n for n in hits if n.text or n.content_desc), hits[0] if hits else None)
+                if picked and self._copy_node_text(picked):
+                    return
+                self.dock.set_status_text("⚠️ Khung này không có text để copy")
+                return
             dx, dy = overlay_to_device(pos.x(), pos.y(), self.phone_w, self.phone_h, self.width(), self.height())
             self._dispatch_tap(dx, dy)
 
@@ -412,10 +480,16 @@ class TransparentOverlay(QWidget):
         mods = event.modifiers()
 
         if key == Qt.Key.Key_Escape:
-            if self.is_drawing_container:
+            if self.is_copy_text_mode:
+                self.toggle_copy_text_mode()
+            elif self.is_drawing_container:
                 self.toggle_drawing_container()
             else:
                 self.exit_scan_mode()
+            return
+        if (mods & Qt.KeyboardModifier.ControlModifier) and key == Qt.Key.Key_C:
+            if self.hovered_node is not None:
+                self._copy_node_text(self.hovered_node)
             return
         if key == Qt.Key.Key_F5:
             self.start_xml_scan()
@@ -464,6 +538,7 @@ class TransparentOverlay(QWidget):
         self._dispatch_keyevent(keycode)
 
     def _dispatch_tap(self, dx: int, dy: int) -> None:
+        logger.info("👆 Tap (%d, %d)", dx, dy)
         if self.macro_dialog and self.macro_dialog.is_recording:
             self.macro_dialog.append_recorded_step("tap", x=dx, y=dy)
         if self.flow_thread:
@@ -493,6 +568,22 @@ class TransparentOverlay(QWidget):
     def _show_context_menu(self, global_pos: QPoint, hits: list[UiNode]) -> None:
         target = hits[0]
         menu = QMenu(self)
+
+        # Quick Copy Text at very top of context menu
+        best_text_node = next((n for n in hits if n.text or n.content_desc), target)
+        if best_text_node.text:
+            preview = best_text_node.text[:35] + ("..." if len(best_text_node.text) > 35 else "")
+            act_copy_txt = QAction(f"📋 Copy Text: \"{preview}\"", menu)
+            act_copy_txt.triggered.connect(lambda: self._copy_text(best_text_node.text, "Text"))
+            menu.addAction(act_copy_txt)
+        if best_text_node.content_desc and best_text_node.content_desc != best_text_node.text:
+            preview_d = best_text_node.content_desc[:35] + ("..." if len(best_text_node.content_desc) > 35 else "")
+            act_copy_desc = QAction(f"📋 Copy Desc: \"{preview_d}\"", menu)
+            act_copy_desc.triggered.connect(lambda: self._copy_text(best_text_node.content_desc, "Desc"))
+            menu.addAction(act_copy_desc)
+        if best_text_node.text or best_text_node.content_desc:
+            menu.addSeparator()
+
         act_grid = QAction("📐 Chia lưới bàn phím ảo (Word-Style)...", menu)
         act_grid.triggered.connect(lambda: self._open_grid_picker_for_node(target))
         menu.addAction(act_grid)
@@ -691,10 +782,15 @@ class TransparentOverlay(QWidget):
             QMessageBox.warning(self, "Lỗi xuất XML", str(exc))
 
     def _cleanup_worker(self, worker: Any) -> None:
+        if hasattr(worker, "isRunning") and worker.isRunning():
+            worker.wait(200)
+        if hasattr(worker, "deleteLater"):
+            worker.deleteLater()
         if worker in self._workers:
             self._workers.remove(worker)
 
     def quit_application(self) -> None:
+        logger.removeHandler(self._log_handler)
         if self.flow_thread and self.flow_thread.isRunning():
             self.flow_thread.stop()
             self.flow_thread.wait(1500)
