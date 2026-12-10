@@ -91,6 +91,14 @@ description: "Actionable task list for ScrcpySecureOverlay v2.0"
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
-- [ ] T026 Implement canonical entrypoint `src/scrcpy_overlay/app.py` and `src/scrcpy_overlay/__main__.py` (`--demo`, `--portable`, Per-Monitor DPI awareness, `setQuitOnLastWindowClosed(False)`)
-- [ ] T027 Run full `pytest -v` suite and verify `--demo` launch smoke test
-- [ ] T028 Add `Version2.0/README.md` documenting v2 architecture, CLI flags, and test instructions
+- [x] T026 Implement canonical entrypoint `src/scrcpy_overlay/app.py` and `src/scrcpy_overlay/__main__.py` (`--demo`, `--portable`, Per-Monitor DPI awareness, `setQuitOnLastWindowClosed(False)`)
+- [x] T027 Run full `pytest -v` suite and verify `--demo` launch smoke test
+- [x] T028 Add `Version2.0/README.md` documenting v2 architecture, CLI flags, and test instructions
+
+## Phase 10: v2.0.2 UX, Stability & Logging Enhancements
+
+- [x] T029 Add `run_overlay.bat` launcher with UTF-8 console and non-zero exit code pause (`%errorlevel% neq 0`)
+- [x] T030 Update `core/adb.py` `discover_adb_binary()` to ignore `.bat`/`.cmd` wrappers and prioritize real `adb.exe`
+- [x] T031 Redesign `ui/dock.py` as a 1-column left sidebar by default with `Trên/Dưới` toggle, `Ghim cửa sổ` lock, and opaque native rendering (no GDI layered-window crash)
+- [x] T032 Add quick text copy (`📋 Copy Text` mode, `Ctrl+C` hover copy, top context-menu item) in `ui/overlay.py`
+- [x] T033 Add `core/logger.py` (`app.log` + `crash.log` + `faulthandler` + Qt handler), expandable `📜 Log thao tác ▾` drawer, and `tests/test_ui_stress.py`

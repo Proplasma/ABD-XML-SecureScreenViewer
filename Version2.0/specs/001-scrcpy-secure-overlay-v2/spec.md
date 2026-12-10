@@ -1,8 +1,9 @@
-# Feature Specification: ScrcpySecureOverlay v2.0
+# Feature Specification: ScrcpySecureOverlay v2.0.2
 
 **Feature Branch**: `001-scrcpy-secure-overlay-v2`  
 **Created**: 2026-12-11  
-**Status**: Draft  
+**Updated**: 2026-12-11 (v2.0.2)  
+**Status**: Implemented  
 **Input**: User description: "Rewrite StickyQtscrcpyXMLReader (OldTool) cleanly in Python with modular architecture, fixing technical debt (monolith, temp file dumps, flat XML DOM, 50ms polling jitter, HiDPI issues, hardcoded paths, missing tests) while preserving and refining all core features."
 
 ## User Scenarios & Testing *(mandatory)*
@@ -114,12 +115,13 @@ As a QA analyst mapping app screens, I want to export the current XML hierarchy 
 - **FR-001**: System MUST track the target QtScrcpy/Scrcpy client area (`Phone-<serial>`) without layout-loop jitter or GDI layered-window errors, hiding the overlay when idle or minimized.
 - **FR-002**: System MUST retrieve the Android UI hierarchy directly into memory without leaving temporary XML files on the device's `/sdcard/` storage.
 - **FR-003**: System MUST parse the XML hierarchy into a tree structure preserving parent-child and sibling relationships, computing bounding boxes, element categories (`clickable`, `input`, `has_text`, `all`), and sibling-indexed XPath + `uiautomator2` selectors.
-- **FR-004**: System MUST provide an external 2-tier control dock positioned outside the phone screen (auto-flipping above if near the Windows taskbar) with element filters, scan/close controls, and action triggers.
-- **FR-005**: System MUST support manual toggle mode (overlay stays open after clicks until `ESC` or Close), hardware key forwarding (`0-9`, Numpad, `Backspace`, `Enter`), custom container drawing (`F9`), Word-style `R x C` grid division, keyboard region auto-detection (`Ctrl+K`), and an overlapping-elements context submenu.
-- **FR-006**: System MUST enforce `-s <device_serial>` isolation on all device-targeted ADB commands in both interactive actions and the built-in ADB terminal.
+- **FR-004**: System MUST provide an external control dock anchored by default as a compact 1-column sidebar on the left side of the phone window, with a toggle to switch to a horizontal bar below/above the window (auto-flipping above if near the Windows taskbar), including element filters, scan/close controls, window pin/lock (`Ghim cửa sổ`), expandable live action log drawer (`Log thao tác`), and action triggers.
+- **FR-005**: System MUST support manual toggle mode (overlay stays open after clicks until `ESC` or Close), hardware key forwarding (`0-9`, Numpad, `Backspace`, `Enter`), quick text copying to clipboard (Click-to-Copy mode, `Ctrl+C` on hover, and top context-menu item), custom container drawing (`F9`), Word-style `R x C` grid division, keyboard region auto-detection (`Ctrl+K`), and an overlapping-elements context submenu.
+- **FR-006**: System MUST enforce `-s <device_serial>` isolation on all device-targeted ADB commands in both interactive actions and the built-in ADB terminal, and MUST resolve real `adb.exe` binaries while ignoring `.bat`/`.cmd` wrappers.
 - **FR-007**: System MUST support Macro recording, persistent storage in the standard user config directory (no hardcoded author paths), playback (`F8`), and script export.
 - **FR-008**: System MUST support XML export and automated Flow Recording with configurable polling/debounce intervals, Activity Focus + MD5/Jaccard change detection, `flow_map.json` generation, and optional sensitive-text masking.
 - **FR-009**: System MUST handle Windows Per-Monitor DPI scaling when mapping between Windows screen coordinates, overlay logical coordinates, and Android device pixel coordinates.
+- **FR-010**: System MUST record runtime actions, Qt warnings, and crash/exception traces to persistent `app.log` and `crash.log` files in the application data directory as well as the live CMD console and Dock log drawer.
 
 ### Key Entities
 
